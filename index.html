@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // Suppress Vite dev HMR WebSocket disconnection errors (HMR is disabled in AI Studio)
+      window.addEventListener('error', function(event) {
+        if (event && event.message && (event.message.includes('WebSocket') || event.message.includes('vite'))) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          return true;
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function(event) {
+        if (event && event.reason && String(event.reason.message || event.reason).includes('WebSocket')) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          return true;
+        }
+      }, true);
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>VoxTube Studio - AI Voice, TTS & Translation</title>
+    <meta name="description" content="Professional AI Text-to-Speech, YouTube script translator, Live voice assistant, and voice cloning studio." />
+    <meta property="og:title" content="VoxTube Studio - AI Voice, TTS & Translation" />
+    <meta property="og:description" content="Professional AI Text-to-Speech, YouTube script translator, Live voice assistant, and voice cloning studio." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA & Mobile Meta Tags -->
+    <meta name="theme-color" content="#090d16" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="VoxTube" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+  </head>
+  <body class="bg-[#090d16] text-slate-100 min-h-screen selection:bg-indigo-500 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // On AI Studio dev preview hosts (ais-dev-*), clear any stale SW/caches so auth & live updates never hang
+      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        const isDevPreviewHost = window.location.hostname.startsWith('ais-dev-');
+        window.addEventListener('load', () => {
+          if (isDevPreviewHost) {
+            navigator.serviceWorker.getRegistrations().then((regs) => {
+              regs.forEach((reg) => { void reg.unregister(); });
+            }).catch(() => {});
+            if ('caches' in window) {
+              caches.keys().then((keys) => {
+                keys.forEach((key) => {
+                  if (key.startsWith('voxtube-')) void caches.delete(key);
+                });
+              }).catch(() => {});
+            }
+          } else {
+            navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).then((reg) => {
+              void reg.update();
+            }).catch((err) => {
+              console.log('SW registration note:', err);
+            });
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
+

@@ -1,0 +1,8 @@
+{
+  "name": "VoxTube Studio - AI Voice, TTS & Translation",
+  "description": "Professional AI Text-to-Speech, YouTube script translator, Live voice assistant, and voice cloning studio.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

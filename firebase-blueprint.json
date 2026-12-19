@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "displayName": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "email"]
+    },
+    "Script": {
+      "title": "Script",
+      "description": "YouTube script written, translated or edited by creator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 50000 },
+        "language": { "type": "string", "maxLength": 50 },
+        "tone": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "expiresAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "expiresAtMs": { "type": "integer" }
+      },
+      "required": ["userId", "title", "content"]
+    },
+    "AudioGeneration": {
+      "title": "AudioGeneration",
+      "description": "Generated TTS speech audio record for YouTube video editing with chunked binary storage and resume state",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "scriptTitle": { "type": "string", "maxLength": 200 },
+        "text": { "type": "string", "maxLength": 10000 },
+        "fullScriptText": { "type": "string", "maxLength": 50000 },
+        "voiceName": { "type": "string", "maxLength": 50 },
+        "voiceStyle": { "type": "string", "maxLength": 100 },
+        "audioData": { "type": "string", "maxLength": 850000 },
+        "audioMimeType": { "type": "string", "maxLength": 32 },
+        "chunkCount": { "type": "integer" },
+        "chunkMode": { "type": "string", "enum": ["inline", "bytes", "parts"], "maxLength": 16 },
+        "chunkSize": { "type": "integer" },
+        "completedChunks": { "type": "integer" },
+        "totalChunks": { "type": "integer" },
+        "status": { "type": "string", "enum": ["in_progress", "paused", "completed"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "expiresAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "expiresAtMs": { "type": "integer" }
+      },
+      "required": ["userId", "text", "voiceName"]
+    },
+    "AudioChunk": {
+      "title": "AudioChunk",
+      "description": "Chunked base64 audio payload stored in subcollection so list queries stay lightweight",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "index": { "type": "integer" },
+        "data": { "type": "string", "maxLength": 700000 }
+      },
+      "required": ["userId", "index", "data"]
+    },
+    "ClonedVoice": {
+      "title": "ClonedVoice",
+      "description": "Custom cloned voice profile registered through voice recording lab",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "voiceName": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "targetPitch": { "type": "string", "maxLength": 50 },
+        "baseVoice": { "type": "string", "maxLength": 50 },
+        "personaPrompt": { "type": "string", "maxLength": 1000 },
+        "noiseGateEnabled": { "type": "string", "maxLength": 10 },
+        "recommendedSpeed": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["userId", "voiceName"]
+    },
+    "VideoDubSession": {
+      "title": "VideoDubSession",
+      "description": "Background crash-recovery backup for video dubbing sessions with 24-hour auto-expiry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "videoTitle": { "type": "string", "maxLength": 200 },
+        "videoSizeBytes": { "type": "integer" },
+        "videoDurationSec": { "type": "number" },
+        "analyzedUntilSec": { "type": "number" },
+        "targetLanguage": { "type": "string", "maxLength": 80 },
+        "detectedSourceLanguage": { "type": "string", "maxLength": 80 },
+        "dubTone": { "type": "string", "maxLength": 100 },
+        "selectedVoiceId": { "type": "string", "maxLength": 80 },
+        "modelMode": { "type": "string", "enum": ["eco", "pro"], "maxLength": 16 },
+        "totalSegments": { "type": "integer" },
+        "dubbedSegmentsCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["analyzing", "dubbing", "ready", "downloaded"], "maxLength": 20 },
+        "expiresAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "expiresAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "userId", "videoTitle", "targetLanguage", "status", "expiresAt", "expiresAtMs"]
+    },
+    "VideoDubSegment": {
+      "title": "VideoDubSegment",
+      "description": "Individual dubbed timeline segment backup belonging to a VideoDubSession",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "index": { "type": "integer" },
+        "segId": { "type": "string", "maxLength": 128 },
+        "startSec": { "type": "number" },
+        "endSec": { "type": "number" },
+        "speaker": { "type": "string", "maxLength": 80 },
+        "originalText": { "type": "string", "maxLength": 2000 },
+        "dubbedText": { "type": "string", "maxLength": 2000 },
+        "emotionStyle": { "type": "string", "maxLength": 120 },
+        "voiceId": { "type": "string", "maxLength": 80 },
+        "effectPreset": { "type": "string", "maxLength": 40 },
+        "audioBase64": { "type": "string", "maxLength": 680000 },
+        "audioDurationSec": { "type": "number" }
+      },
+      "required": ["userId", "index", "segId", "startSec", "endSec"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile collection"
+    },
+    "/scripts/{scriptId}": {
+      "schema": "Script",
+      "description": "YouTube script collection"
+    },
+    "/audioGenerations/{audioId}": {
+      "schema": "AudioGeneration",
+      "description": "Saved audio voice generations"
+    },
+    "/audioGenerations/{audioId}/chunks/{chunkId}": {
+      "schema": "AudioChunk",
+      "description": "Chunked audio payload documents for voice generations"
+    },
+    "/clonedVoices/{voiceId}": {
+      "schema": "ClonedVoice",
+      "description": "Custom cloned voice profiles"
+    },
+    "/videoDubSessions/{sessionId}": {
+      "schema": "VideoDubSession",
+      "description": "Temporary 24-hour crash-recovery backup for video dubbing sessions"
+    },
+    "/videoDubSessions/{sessionId}/segments/{segmentId}": {
+      "schema": "VideoDubSegment",
+      "description": "Incrementally backed-up dubbed timeline segments for a VideoDubSession"
+    }
+  }
+}

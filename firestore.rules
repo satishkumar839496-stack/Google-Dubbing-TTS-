@@ -1,0 +1,325 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny all unknown paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() <= 256 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    function isValidScript(data, scriptId) {
+      return data.keys().hasAll(['userId', 'title', 'content']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'title', 'content', 'language', 'tone',
+          'createdAt', 'updatedAt', 'expiresAt', 'expiresAtMs'
+        ]) &&
+        data.userId == request.auth.uid &&
+        (!('id' in data) || (isValidId(data.id) && data.id == scriptId)) &&
+        data.title is string && data.title.size() <= 200 &&
+        data.content is string && data.content.size() <= 50000 &&
+        (!('language' in data) || (data.language is string && data.language.size() <= 50)) &&
+        (!('tone' in data) || (data.tone is string && data.tone.size() <= 50)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64)) &&
+        (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() <= 64)) &&
+        (!('expiresAtMs' in data) || (data.expiresAtMs is int && data.expiresAtMs > 0));
+    }
+
+    // YouTube Scripts
+    match /scripts/{scriptId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(scriptId) &&
+        isValidScript(incoming(), scriptId);
+      allow update: if isSignedIn() &&
+        isValidId(scriptId) &&
+        isValidScript(incoming(), scriptId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'content', 'language', 'tone', 'updatedAt', 'expiresAt', 'expiresAtMs'
+        ]);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    function isValidAudioGeneration(data, audioId) {
+      return data.keys().hasAll(['userId', 'text', 'voiceName']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'scriptTitle', 'text', 'fullScriptText',
+          'voiceName', 'voiceStyle', 'audioData', 'audioMimeType',
+          'chunkCount', 'chunkMode', 'chunkSize', 'completedChunks',
+          'totalChunks', 'status', 'createdAt', 'updatedAt',
+          'expiresAt', 'expiresAtMs'
+        ]) &&
+        data.userId == request.auth.uid &&
+        (!('id' in data) || (isValidId(data.id) && data.id == audioId)) &&
+        data.text is string && data.text.size() <= 10000 &&
+        data.voiceName is string && data.voiceName.size() <= 50 &&
+        (!('scriptTitle' in data) || (data.scriptTitle is string && data.scriptTitle.size() <= 200)) &&
+        (!('fullScriptText' in data) || (data.fullScriptText is string && data.fullScriptText.size() <= 50000)) &&
+        (!('voiceStyle' in data) || (data.voiceStyle is string && data.voiceStyle.size() <= 100)) &&
+        (!('audioData' in data) || (data.audioData is string && data.audioData.size() <= 850000)) &&
+        (!('audioMimeType' in data) || (data.audioMimeType is string && data.audioMimeType.size() <= 32)) &&
+        (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 120)) &&
+        (!('chunkMode' in data) || (data.chunkMode is string && data.chunkMode in ['inline', 'bytes', 'parts'])) &&
+        (!('chunkSize' in data) || (data.chunkSize is int && data.chunkSize >= 200 && data.chunkSize <= 5000)) &&
+        (!('completedChunks' in data) || (data.completedChunks is int && data.completedChunks >= 0 && data.completedChunks <= 120)) &&
+        (!('totalChunks' in data) || (data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 120)) &&
+        (!('status' in data) || (data.status is string && data.status in ['in_progress', 'paused', 'completed'])) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64)) &&
+        (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() <= 64)) &&
+        (!('expiresAtMs' in data) || (data.expiresAtMs is int && data.expiresAtMs > 0));
+    }
+
+    function isValidAudioChunk(data) {
+      return data.keys().hasAll(['userId', 'index', 'data']) &&
+        data.keys().hasOnly(['userId', 'index', 'data']) &&
+        data.userId == request.auth.uid &&
+        data.index is int && data.index >= 0 && data.index < 120 &&
+        data.data is string && data.data.size() <= 700000;
+    }
+
+    // Audio Generations
+    match /audioGenerations/{audioId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(audioId) &&
+        isValidAudioGeneration(incoming(), audioId);
+      allow update: if isSignedIn() &&
+        isValidId(audioId) &&
+        isValidAudioGeneration(incoming(), audioId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'scriptTitle', 'text', 'fullScriptText', 'voiceName', 'voiceStyle',
+          'audioData', 'audioMimeType', 'chunkCount', 'chunkMode', 'chunkSize',
+          'completedChunks', 'totalChunks', 'status', 'updatedAt',
+          'expiresAt', 'expiresAtMs'
+        ]);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() &&
+          isValidId(chunkId) &&
+          existing().userId == request.auth.uid &&
+          get(/databases/$(database)/documents/audioGenerations/$(audioId)).data.userId == request.auth.uid;
+        allow list: if isSignedIn() &&
+          resource.data.userId == request.auth.uid &&
+          get(/databases/$(database)/documents/audioGenerations/$(audioId)).data.userId == request.auth.uid;
+        allow create: if isSignedIn() &&
+          isValidId(chunkId) &&
+          isValidAudioChunk(incoming()) &&
+          getAfter(/databases/$(database)/documents/audioGenerations/$(audioId)).data.userId == request.auth.uid;
+        allow update: if isSignedIn() &&
+          isValidId(chunkId) &&
+          isValidAudioChunk(incoming()) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().index == existing().index &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['data']) &&
+          getAfter(/databases/$(database)/documents/audioGenerations/$(audioId)).data.userId == request.auth.uid;
+        allow delete: if isSignedIn() &&
+          isValidId(chunkId) &&
+          existing().userId == request.auth.uid &&
+          get(/databases/$(database)/documents/audioGenerations/$(audioId)).data.userId == request.auth.uid;
+      }
+    }
+
+    function isValidClonedVoice(data, voiceId) {
+      return data.keys().hasAll(['userId', 'voiceName']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'voiceName', 'description', 'targetPitch',
+          'baseVoice', 'personaPrompt', 'noiseGateEnabled',
+          'recommendedSpeed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == request.auth.uid &&
+        (!('id' in data) || (isValidId(data.id) && data.id == voiceId)) &&
+        data.voiceName is string && data.voiceName.size() > 0 && data.voiceName.size() <= 100 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        (!('targetPitch' in data) || (data.targetPitch is string && data.targetPitch.size() <= 50)) &&
+        (!('baseVoice' in data) || (data.baseVoice is string && data.baseVoice.size() <= 50)) &&
+        (!('personaPrompt' in data) || (data.personaPrompt is string && data.personaPrompt.size() <= 1000)) &&
+        (!('noiseGateEnabled' in data) || (data.noiseGateEnabled is string && data.noiseGateEnabled.size() <= 10)) &&
+        (!('recommendedSpeed' in data) || (data.recommendedSpeed is string && data.recommendedSpeed.size() <= 20)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // Cloned Voices
+    match /clonedVoices/{voiceId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(voiceId) &&
+        isValidClonedVoice(incoming(), voiceId);
+      allow update: if isSignedIn() &&
+        isValidId(voiceId) &&
+        isValidClonedVoice(incoming(), voiceId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'voiceName', 'description', 'targetPitch', 'baseVoice',
+          'personaPrompt', 'noiseGateEnabled', 'recommendedSpeed', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    function isValidVideoDubSession(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'videoTitle', 'targetLanguage', 'status', 'expiresAt', 'expiresAtMs'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'videoTitle', 'videoSizeBytes', 'videoDurationSec',
+          'analyzedUntilSec', 'targetLanguage', 'detectedSourceLanguage',
+          'dubTone', 'selectedVoiceId', 'modelMode', 'totalSegments',
+          'dubbedSegmentsCount', 'status', 'expiresAt', 'expiresAtMs',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == request.auth.uid &&
+        isValidId(data.id) &&
+        data.videoTitle is string && data.videoTitle.size() <= 200 &&
+        data.targetLanguage is string && data.targetLanguage.size() <= 80 &&
+        data.status is string && data.status in ['analyzing', 'dubbing', 'ready', 'downloaded'] &&
+        data.expiresAt is string && data.expiresAt.size() <= 64 &&
+        data.expiresAtMs is int && data.expiresAtMs > 0 &&
+        (!('videoSizeBytes' in data) || (data.videoSizeBytes is int && data.videoSizeBytes >= 0)) &&
+        (!('videoDurationSec' in data) || (data.videoDurationSec is number && data.videoDurationSec >= 0)) &&
+        (!('analyzedUntilSec' in data) || (data.analyzedUntilSec is number && data.analyzedUntilSec >= 0)) &&
+        (!('detectedSourceLanguage' in data) || (data.detectedSourceLanguage is string && data.detectedSourceLanguage.size() <= 80)) &&
+        (!('dubTone' in data) || (data.dubTone is string && data.dubTone.size() <= 100)) &&
+        (!('selectedVoiceId' in data) || (data.selectedVoiceId is string && data.selectedVoiceId.size() <= 80)) &&
+        (!('modelMode' in data) || (data.modelMode is string && data.modelMode in ['eco', 'pro'])) &&
+        (!('totalSegments' in data) || (data.totalSegments is int && data.totalSegments >= 0 && data.totalSegments <= 500)) &&
+        (!('dubbedSegmentsCount' in data) || (data.dubbedSegmentsCount is int && data.dubbedSegmentsCount >= 0 && data.dubbedSegmentsCount <= 500)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidVideoDubSegment(data) {
+      return data.keys().hasAll(['userId', 'index', 'segId', 'startSec', 'endSec']) &&
+        data.keys().hasOnly([
+          'userId', 'index', 'segId', 'startSec', 'endSec', 'speaker',
+          'originalText', 'dubbedText', 'emotionStyle', 'voiceId',
+          'effectPreset', 'audioBase64', 'audioDurationSec'
+        ]) &&
+        data.userId == request.auth.uid &&
+        data.index is int && data.index >= 0 && data.index < 500 &&
+        isValidId(data.segId) &&
+        data.startSec is number && data.startSec >= 0 &&
+        data.endSec is number && data.endSec >= data.startSec &&
+        (!('speaker' in data) || (data.speaker is string && data.speaker.size() <= 80)) &&
+        (!('originalText' in data) || (data.originalText is string && data.originalText.size() <= 2000)) &&
+        (!('dubbedText' in data) || (data.dubbedText is string && data.dubbedText.size() <= 2000)) &&
+        (!('emotionStyle' in data) || (data.emotionStyle is string && data.emotionStyle.size() <= 120)) &&
+        (!('voiceId' in data) || (data.voiceId is string && data.voiceId.size() <= 80)) &&
+        (!('effectPreset' in data) || (data.effectPreset is string && data.effectPreset.size() <= 40)) &&
+        (!('audioBase64' in data) || (data.audioBase64 is string && data.audioBase64.size() <= 680000)) &&
+        (!('audioDurationSec' in data) || (data.audioDurationSec is number && data.audioDurationSec >= 0));
+    }
+
+    // Video Dubbing Crash-Recovery Sessions (24h auto-expiring cloud backup)
+    match /videoDubSessions/{sessionId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(sessionId) &&
+        isValidVideoDubSession(incoming()) &&
+        incoming().id == sessionId;
+      allow update: if isSignedIn() &&
+        isValidId(sessionId) &&
+        isValidVideoDubSession(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().id == sessionId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'videoTitle', 'videoSizeBytes', 'videoDurationSec', 'analyzedUntilSec',
+          'targetLanguage', 'detectedSourceLanguage', 'dubTone', 'selectedVoiceId',
+          'modelMode', 'totalSegments', 'dubbedSegmentsCount', 'status',
+          'expiresAt', 'expiresAtMs', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+
+      match /segments/{segmentId} {
+        allow get: if isSignedIn() &&
+          isValidId(segmentId) &&
+          existing().userId == request.auth.uid &&
+          get(/databases/$(database)/documents/videoDubSessions/$(sessionId)).data.userId == request.auth.uid;
+        allow list: if isSignedIn() &&
+          resource.data.userId == request.auth.uid &&
+          get(/databases/$(database)/documents/videoDubSessions/$(sessionId)).data.userId == request.auth.uid;
+        allow create: if isSignedIn() &&
+          isValidId(segmentId) &&
+          isValidVideoDubSegment(incoming()) &&
+          getAfter(/databases/$(database)/documents/videoDubSessions/$(sessionId)).data.userId == request.auth.uid;
+        allow update: if isSignedIn() &&
+          isValidId(segmentId) &&
+          isValidVideoDubSegment(incoming()) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().index == existing().index &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'segId', 'startSec', 'endSec', 'speaker', 'originalText',
+            'dubbedText', 'emotionStyle', 'voiceId', 'effectPreset',
+            'audioBase64', 'audioDurationSec'
+          ]) &&
+          getAfter(/databases/$(database)/documents/videoDubSessions/$(sessionId)).data.userId == request.auth.uid;
+        allow delete: if isSignedIn() &&
+          isValidId(segmentId) &&
+          existing().userId == request.auth.uid &&
+          get(/databases/$(database)/documents/videoDubSessions/$(sessionId)).data.userId == request.auth.uid;
+      }
+    }
+  }
+}
